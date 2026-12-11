@@ -17,6 +17,7 @@ import type { ChatgptApiContext } from "./chatgpt/api";
 import type { ObservatoryCoordinator } from "./observatory/coordinator";
 import type { ObservatoryStore } from "./observatory/store";
 import {
+  ScreenshotServingUnsupportedError,
   deleteAccountScreenshots,
   isValidScreenshotFilename,
   readSecureScreenshotFile,
@@ -600,12 +601,11 @@ export function startDashboard(
             const buffer = await readSecureScreenshotFile(config.screenshotDir, requestedName);
             return response(Uint8Array.from(buffer), { headers: { "content-type": "image/png" } });
           } catch (error) {
-            const message = error instanceof Error ? error.message : String(error);
-            if (message.includes("ENOENT") || message.includes("not found")) {
-              return errorResponse("Screenshot not found.", 404);
+            if (error instanceof ScreenshotServingUnsupportedError) {
+              return errorResponse("Screenshot serving is unsupported on Windows.", 501);
             }
-            if (message.includes("unsupported")) {
-              return errorResponse(message, 501);
+            if (error instanceof Error && "code" in error && error.code === "ENOENT") {
+              return errorResponse("Screenshot not found.", 404);
             }
             return errorResponse("Screenshot access forbidden.", 403);
           }
