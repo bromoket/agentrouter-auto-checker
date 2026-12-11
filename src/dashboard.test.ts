@@ -318,6 +318,32 @@ describe("Dashboard authentication and route security", () => {
     }
   });
 
+  test("keeps screenshot filesystem errors out of the client response", async () => {
+    const fixture = await setupDashboardFixture();
+    const getScreenshot = () => fixture.server.fetch(new Request(`${fixture.baseUrl}/screenshots/missing.png`, {
+      headers: { host: new URL(fixture.baseUrl).host },
+    }));
+    try {
+      const missing = await getScreenshot();
+      if (process.platform === "win32") {
+        expect(missing.status).toBe(501);
+        expect(await missing.json()).toEqual({ error: "Screenshot serving is unsupported on Windows." });
+        return;
+      }
+      expect(missing.status).toBe(404);
+      expect(await missing.json()).toEqual({ error: "Screenshot not found." });
+
+      // A local operator configures a file where a directory is required.
+      fixture.config.screenshotDir = join(fixture.dir, "unsupported-test-root");
+      await writeFile(fixture.config.screenshotDir, "local fixture");
+      const inaccessible = await getScreenshot();
+      expect(inaccessible.status).toBe(403);
+      expect(await inaccessible.json()).toEqual({ error: "Screenshot access forbidden." });
+    } finally {
+      fixture.close();
+    }
+  });
+
   test("obtains Set-Cookie session by POSTing apiKey to /api/auth/session with valid Origin, then accesses protected endpoints using only the returned cookie", async () => {
     const fixture = await setupDashboardFixture({ auth: true, observatory: true });
     try {

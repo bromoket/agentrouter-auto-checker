@@ -433,12 +433,14 @@ export async function deleteAccountScreenshots(
   }
 }
 
+export class ScreenshotServingUnsupportedError extends Error {}
+
 export async function readSecureScreenshotFile(
   screenshotDir: string,
   filename: string,
 ): Promise<Buffer> {
   if (process.platform === "win32") {
-    throw new Error("Screenshot serving is unsupported on Windows.");
+    throw new ScreenshotServingUnsupportedError("Screenshot serving is unsupported on Windows.");
   }
   const root = await openSecureScreenshotRoot(screenshotDir);
   try {
